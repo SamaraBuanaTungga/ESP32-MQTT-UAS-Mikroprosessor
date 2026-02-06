@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ESP32 MQTT Dashboard</title>
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+<style>
+body {
+  font-family: Arial;
+  background: #0f172a;
+  color: #e5e7eb;
+  text-align: center;
+}
+.card {
+  background: #1e293b;
+  padding: 20px;
+  border-radius: 12px;
+  width: 380px;
+  margin: auto;
+}
+.badge { padding: 6px 12px; border-radius: 8px; font-weight: bold; }
+.ok { background: #22c55e; }
+.auto { background: #3b82f6; }
+.manual { background: #f59e0b; }
+input[type=range] { width: 100%; }
+button {
+  padding: 8px 14px;
+  margin: 6px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  font-weight: bold;
+}
+button:hover { opacity: 0.9; }
+</style>
+</head>
+
+<body>
+
+<h2>ESP32 MQTT Dashboard</h2>
+
+<div class="card">
+<p><b>Status:</b> <span id="status" class="badge">Disconnected</span></p>
+<p><b>Mode:</b> <span id="mode" class="badge">-</span></p>
+<p><b>Uptime:</b> <span id="uptime">-</span> ms</p>
+
+<h4>LED Control (Manual)</h4>
+
+<label>LED 1</label>
+<input id="l1" type="range" min="0" max="255"><br>
+
+<label>LED 2</label>
+<input id="l2" type="range" min="0" max="255"><br>
+
+<label>LED 3</label>
+<input id="l3" type="range" min="0" max="255"><br>
+
+<button onclick="setAuto()">AUTO</button>
+<button onclick="setManual()">MANUAL</button>
+</div>
+
+<script>
+const statusEl = document.getElementById("status");
+const modeEl = document.getElementById("mode");
+const uptimeEl = document.getElementById("uptime");
+
+const l1 = document.getElementById("l1");
+const l2 = document.getElementById("l2");
+const l3 = document.getElementById("l3");
+
+let currentMode = "AUTO";
+
+const client = mqtt.connect({
+  protocol: 'wss',
+  hostname: '1d7f2551ddd141aa90ce7cdb20a06a25.s1.eu.hivemq.cloud',
+  port: 8884,
+  username: 'hivemq.webclient.1770299303497',
+  password: 'VF6>8Df%1E;gGpu:Rmj2',
+  path: '/mqtt'
+});
+
+client.on('connect', () => {
+  statusEl.innerText = "Connected";
+  statusEl.className = "badge ok";
+  client.subscribe("iot/esp32/status");
+});
+
+/* ===== RECEIVE STATUS ===== */
+client.on('message', (topic, message) => {
+  const d = JSON.parse(message.toString());
+
+  uptimeEl.innerText = d.uptime_ms;
+
+  currentMode = d.mode;
+  modeEl.innerText = d.mode;
+  modeEl.className = "badge " + (d.mode === "AUTO" ? "auto" : "manual");
+
+  // update slider only if MANUAL
+  if (currentMode === "MANUAL") {
+    l1.value = d.led_pwm[0];
+    l2.value = d.led_pwm[1];
+    l3.value = d.led_pwm[2];
+  }
+
+  // enable / disable slider
+  const disabled = currentMode === "AUTO";
+  [l1, l2, l3].forEach(s => s.disabled = disabled);
+});
+
+/* ===== PUBLISH CONTROL ===== */
+function publish(payload) {
+  client.publish("iot/esp32/control", JSON.stringify(payload));
+}
+
+/* ===== MODE BUTTON ===== */
+function setAuto() {
+  publish({ mode: "AUTO" });
+}
+
+function setManual() {
+  publish({
+    mode: "MANUAL",
+    led1: Number(l1.value),
+    led2: Number(l2.value),
+    led3: Number(l3.value)
+  });
+}
+
+/* ===== SLIDER CONTROL ===== */
+[l1, l2, l3].forEach(slider => {
+  slider.addEventListener("input", () => {
+    if (currentMode === "MANUAL") {
+      publish({
+        mode: "MANUAL",
+        led1: Number(l1.value),
+        led2: Number(l2.value),
+        led3: Number(l3.value)
+      });
+    }
+  });
+});
+</script>
+
+</body>
+</html>
