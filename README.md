@@ -95,7 +95,7 @@ Data tetap tersimpan meskipun ESP32 direstart.
 ---
 
 ## 🎥 Demo Video
-[Klik di sini untuk melihat video demonstrasi]()
+[Klik di sini untuk melihat video demonstrasi](https://youtu.be/7AfgKqSewDE)
 
 ---
 
